@@ -390,7 +390,7 @@
         const r = await fetch(url, { cache: /^\/exchange\//.test(url) ? "no-store" : "no-cache" });
         if (!r.ok) continue;
         const j = await r.json();
-        if (j && j.awaitingLeague) { const e = new Error(`${j.league || "The new league"} has not started yet. Prices appear here once poe.ninja lists the league, shortly after launch.`); e.awaiting = true; throw e; }
+        if (j && j.awaitingLeague) { const e = new Error(j.note || `${j.league || "The new league"} has not started yet. Prices appear here once poe.ninja lists the league, shortly after launch.`); e.awaiting = true; throw e; }
         if (j && Array.isArray(j.items) && j.items.length) return { ...j, mode: hc ? "hc" : "sc", source: /market(-hc)?\.json$/.test(url) ? "snapshot" : "live" };
       } catch (error) { if (error && error.awaiting) throw error; /* otherwise try the next source */ }
     }

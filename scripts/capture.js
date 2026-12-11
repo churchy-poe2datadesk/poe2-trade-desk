@@ -237,6 +237,16 @@ async function run({ outDir, settings, fetchImpl = fetch, now = () => Date.now()
         ...("recent3" in shape ? { recent3: sig(shape.recent3, 4), avg7: sig(shape.avg7, 5) } : {}), prof: unique ? null : swingProfile(points, line.v) });
     }
   }
+  if (!items.length && !failures.length) {
+    // The league is listed but poe.ninja has no prices for it yet (first minutes of a league). Show "waiting" unless this
+    // league already has saved prices, in which case an empty answer is a real problem and fails as before.
+    const prev = await readJson(path.join(outDir, `market${sfx}.json`), null);
+    if (!(prev && prev.ok && prev.league === league.name && Array.isArray(prev.items) && prev.items.length)) {
+      await writeJson(path.join(outDir, `market${sfx}.json`), { ok: false, awaitingLeague: true, league: league.name, mode, note: `${league.name} is listed on poe.ninja, but it has no prices yet. Prices appear here as soon as it does.`, capturedAt: latest || new Date(now()).toISOString(), items: [] });
+      console.log(`poe.ninja lists "${league.name}" but has no prices yet. Waiting.`);
+      return { items: 0, fresh: 0, failures: [], awaiting: true };
+    }
+  }
   if (!items.length) throw new Error(`No market data captured (${failures.join("; ") || "nothing returned"}).`);
   if (!items.some(i => i.key === "Currency:divine")) items.push({ key: "Currency:divine", name: "Divine Orb", category: "Currency", divine: 1, activity: 0 });
 

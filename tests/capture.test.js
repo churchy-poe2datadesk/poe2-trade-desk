@@ -93,7 +93,14 @@ const fakeFetch = async (url, opts) => {
   }
 
   // Missing league is a clear error.
-  await assert.rejects(run({ outDir: fs.mkdtempSync(path.join(os.tmpdir(), "pt-")), settings: { ...settings, leagueName: "Nope" }, fetchImpl: fakeFetch, delayMs: 0 }), /does not list the league/);
+  {
+    // A league poe.ninja does not list yet: no error, and a "waiting" marker replaces any other league's prices.
+    const w = fs.mkdtempSync(path.join(os.tmpdir(), "pt-"));
+    const r = await run({ outDir: w, settings: { ...settings, leagueName: "Nope" }, fetchImpl: fakeFetch, delayMs: 0 });
+    assert.equal(r.awaiting, true);
+    const m = JSON.parse(fs.readFileSync(path.join(w, "market.json"), "utf8"));
+    assert.equal(m.ok, false); assert.equal(m.awaitingLeague, true); assert.equal(m.league, "Nope"); assert.deepEqual(m.items, []);
+  }
 
   // Site files: no local paths or secrets, footer credit present, CSP allows only our own and github.io data.
   const site = fs.readdirSync(path.join(__dirname, "..", "site")).map(f => [f, fs.readFileSync(path.join(__dirname, "..", "site", f), "utf8")]);
@@ -114,7 +121,8 @@ const fakeFetch = async (url, opts) => {
     const m = f => JSON.parse(fs.readFileSync(path.join(hcOut, f), "utf8"));
     assert.equal(m("market.json").league, "Forbidden Rites"); assert.equal(m("market-hc.json").league, "HC Forbidden Rites"); assert.equal(m("market-hc.json").mode, "hc");
     assert.ok(fs.existsSync(path.join(hcOut, "history-hc.json")) && fs.existsSync(path.join(hcOut, "state-hc.json")) && hc.items === sc.items);
-    await assert.rejects(run({ outDir: hcOut, settings: { ...settings, hardcoreLeagueName: "HC Missing" }, fetchImpl: fakeFetch, delayMs: 0, mode: "hc" }), /does not list the league "HC Missing"/);
+    const missing = await run({ outDir: hcOut, settings: { ...settings, hardcoreLeagueName: "HC Missing" }, fetchImpl: fakeFetch, delayMs: 0, mode: "hc" });
+    assert.equal(missing.awaiting, true); assert.equal(m("market-hc.json").awaitingLeague, true);
   }
   // Unique gear: captured on the first run, then only after 12 hours; no volume, no swing statistics, price-only history.
   {

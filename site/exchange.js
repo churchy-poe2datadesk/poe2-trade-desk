@@ -568,7 +568,7 @@ if (typeof document !== "undefined") {
       if (q.get("ratio") && /^[0-9.,]+$/.test(q.get("ratio"))) { $("ratio").value = q.get("ratio"); fromLeft(); }
       renderIdeas();
     } catch (error) {
-      $("xc-meta").textContent = `Could not load currencies (${error.message}). Please try again in a few minutes.`;
+      $("xc-meta").textContent = error && error.awaiting ? error.message : `Could not load currencies (${error.message}). Please try again in a few minutes.`;
     }
   }
 

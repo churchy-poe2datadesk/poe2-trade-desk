@@ -141,7 +141,17 @@ async function run({ outDir, settings, fetchImpl = fetch, now = () => Date.now()
     const again = await get(`${root}/leagues`, "leagues");
     league = (Array.isArray(again.body) && again.body.find(l => l && l.name === wanted && l.id)) || null;
   }
-  if (!league) throw new Error(`poe.ninja does not list the league "${wanted}".`);
+  if (!league) {
+    // poe.ninja answered but the league is not listed: it has not started yet (or just ended). Replace any old league's
+    // prices with a "waiting" marker so the Trade Desk says so, instead of showing another league's numbers.
+    const listed = got.notModified || Array.isArray(got.body);
+    if (!listed || (state.league && state.league.name === wanted)) throw new Error(`poe.ninja does not list the league "${wanted}".`);
+    await writeJson(path.join(outDir, `market${sfx}.json`), { ok: false, awaitingLeague: true, league: wanted, mode, capturedAt: new Date(now()).toISOString(), items: [] });
+    await writeJson(path.join(outDir, `history${sfx}.json`), {});
+    await writeJson(path.join(outDir, `state${sfx}.json`), { etags: {}, categories: {} });
+    console.log(`poe.ninja does not list "${wanted}" yet. Waiting for the league to start.`);
+    return { items: 0, fresh: 0, failures: [], awaiting: true };
+  }
   // A new league starts clean: another league's prices must never feed this league's history or statistics.
   if (state.league && state.league.name !== league.name) {
     state.categories = {}; state.etags = { leagues: state.etags.leagues }; state.iconFail = {}; delete state.itemsAt;

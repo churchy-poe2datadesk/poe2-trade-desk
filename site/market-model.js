@@ -390,8 +390,9 @@
         const r = await fetch(url, { cache: /^\/exchange\//.test(url) ? "no-store" : "no-cache" });
         if (!r.ok) continue;
         const j = await r.json();
+        if (j && j.awaitingLeague) { const e = new Error(`${j.league || "The new league"} has not started yet. Prices appear here once poe.ninja lists the league, shortly after launch.`); e.awaiting = true; throw e; }
         if (j && Array.isArray(j.items) && j.items.length) return { ...j, mode: hc ? "hc" : "sc", source: /market(-hc)?\.json$/.test(url) ? "snapshot" : "live" };
-      } catch { /* try the next source */ }
+      } catch (error) { if (error && error.awaiting) throw error; /* otherwise try the next source */ }
     }
     throw new Error(hc ? "No hardcore market data is available yet. Switch back to softcore, or try again after the next capture." : "No market data is available.");
   }

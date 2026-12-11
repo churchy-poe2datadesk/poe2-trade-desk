@@ -487,7 +487,7 @@
       $("lg-meta").textContent = `Prices from ${data.source === "snapshot" ? "a saved poe.ninja snapshot" : "the latest poe.ninja capture"} (${stamp}). Estimates only.`;
       buildLabels(); render();
     } catch (error) {
-      $("lg-meta").textContent = `Could not load prices (${error.message}). Please try again in a few minutes.`;
+      $("lg-meta").textContent = error && error.awaiting ? error.message : `Could not load prices (${error.message}). Please try again in a few minutes.`;
       render();
     }
   }

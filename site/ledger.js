@@ -85,22 +85,44 @@
 
   // ---------- item pickers ----------
   const labels = new Map(); // label (lowercase) -> item
+  // Many items exist in several versions with very different prices (a unique and its runeforged / runemastered forms share one name).
+  // The version is read from the item's id: "twisted-empyrean-runemastered-aberrant-sledge" minus the name part = "Runemastered Aberrant Sledge".
+  const slug = t => String(t).toLowerCase().replace(/['\u2019]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const titleCase = t => t.split("-").filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
+  function versionOf(i) {
+    const id = String(i.key).slice(String(i.key).indexOf(":") + 1), n = slug(i.name);
+    return id === n ? "" : id.startsWith(n + "-") ? titleCase(id.slice(n.length + 1)) : titleCase(id);
+  }
+  const shown = new Map(); // item key -> the name to show for it (the plain name unless another item shares it)
   function buildLabels() {
-    labels.clear();
-    const counts = new Map(); for (const i of state.items) counts.set(i.name, (counts.get(i.name) || 0) + 1);
+    labels.clear(); shown.clear();
+    const byName = new Map(); for (const i of state.items) { if (!byName.has(i.name)) byName.set(i.name, []); byName.get(i.name).push(i); }
     const list = $("item-names"); list.textContent = "";
-    const seen = new Set();
+    const used = new Set();
     for (const i of [...state.items].sort((a, b) => (a.category === "Currency" ? 0 : 1) - (b.category === "Currency" ? 0 : 1) || b.divine - a.divine)) {
-      const label = counts.get(i.name) > 1 ? `${i.name} (${i.category})` : i.name;
-      if (seen.has(label)) continue; seen.add(label);
-      labels.set(label.toLowerCase(), i);
+      const same = byName.get(i.name);
+      let label = i.name;
+      if (same.length > 1) {
+        const sameCat = same.filter(o => o.category === i.category).length > 1, ver = versionOf(i);
+        label = sameCat ? `${i.name} (${ver || i.category}${same.some(o => o.category !== i.category) && ver ? `, ${i.category}` : ""})` : `${i.name} (${i.category})`;
+      }
+      if (used.has(label.toLowerCase())) label = `${i.name} (${i.category}: ${String(i.key).slice(String(i.key).indexOf(":") + 1)})`;
+      used.add(label.toLowerCase());
+      shown.set(i.key, label); labels.set(label.toLowerCase(), i);
       list.append(el("option", { value: label }));
     }
   }
   const pick = text => labels.get(String(text).trim().toLowerCase()) || null;
-  const nameOf = key => { const i = state.map.get(key); return i ? i.name : key.split(":").slice(1).join(":") || key; };
+  const nameOf = key => { const i = state.map.get(key); return i ? (shown.get(key) || i.name) : key.split(":").slice(1).join(":") || key; };
 
   // ---------- form ----------
+  // Shows what the chosen item is worth as soon as it is picked, so a wrong version is spotted before it is added.
+  function updateDropHint() {
+    const msg = $("drop-msg"), item = pick($("drop-name").value), qty = num($("drop-qty").value);
+    if (!item) { msg.textContent = ""; return; }
+    const each = unitFor(item.divine), q = qty > 0 ? qty : 1, tot = unitFor(q * item.divine);
+    msg.textContent = `${shown.get(item.key) || item.name}: ${money(item.divine, each)} each${q !== 1 ? `, ${money(q * item.divine, tot)} for ${fmt(q)}` : ""}.`;
+  }
   function syncFromRatio() { const g = num($("give-qty").value), r = num($("trade-ratio").value); if (g > 0 && r > 0) $("get-qty").value = fmt(g * r); }
   function syncFromGet() { const g = num($("give-qty").value), t = num($("get-qty").value); if (g > 0 && t > 0) $("trade-ratio").value = fmt(t / g); }
   // Live market ratio while typing: what 1 of the item you give is worth in the item you get.
@@ -511,6 +533,7 @@
   $("trade-form").addEventListener("submit", onSubmit);
   { const sel = $("lg-unit"); sel.value = unitPref; sel.addEventListener("change", () => { unitPref = sel.value; try { localStorage.setItem(UNIT_KEY, unitPref); } catch { /* kept for this page */ } render(); }); }
   $("drop-form").addEventListener("submit", onDropSubmit);
+  for (const id of ["drop-name", "drop-qty"]) $(id).addEventListener("input", updateDropHint);
   $("trade-ratio").addEventListener("input", syncFromRatio);
   $("give-qty").addEventListener("input", () => { if (num($("trade-ratio").value) > 0) syncFromRatio(); else if (num($("get-qty").value) > 0) syncFromGet(); });
   $("get-qty").addEventListener("input", syncFromGet);

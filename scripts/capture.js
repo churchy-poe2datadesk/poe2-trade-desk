@@ -10,7 +10,7 @@ const crypto = require("node:crypto");
 const path = require("node:path");
 const { weekShape, swingProfile } = require("./lib/exchange-stats");
 
-const CATEGORIES = ["Currency", "Fragments", "Abyss", "UncutGems", "LineageSupportGems", "Essences", "SoulCores", "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium"];
+const CATEGORIES = ["Currency", "Fragments", "Abyss", "UncutGems", "LineageSupportGems", "Essences", "SoulCores", "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium", "Forgemarks"];
 // Unique gear (poe.ninja's item overview) moves slowly and has no trading volume, so it is captured every 12 hours,
 // not every run, and published without swing statistics.
 const ITEM_CATEGORIES = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms", "UniqueJewels", "UniqueSanctumRelics", "UniqueTablets", "PrecursorTablets"];
